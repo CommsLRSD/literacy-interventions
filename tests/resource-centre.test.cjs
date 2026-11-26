@@ -51,6 +51,20 @@ test('both main menus group supporting pages under Resource Centre', () => {
     }
 });
 
+test('Resources lists the three named infographics with full-size links and a preview dialog', () => {
+    const html = read('index.html');
+    const titles = ['RTI and MTSS', 'RTI Progress Monitoring Tip Sheet', 'RTI Screening'];
+    const resources = html.slice(html.indexOf('<section id="resources-section"'), html.indexOf('<!-- ── FAQ'));
+    assert.match(resources, /data-i18n="resources_group_infographics">Infographics/);
+    for (const title of titles) {
+        assert.match(resources, new RegExp(`data-infographic-title="${title}"`));
+        assert.match(resources, new RegExp(`alt="${title}"`));
+        assert.match(resources, new RegExp(`images/${title.replaceAll(' ', '%20')}\\.png`));
+    }
+    assert.match(html, /id="infographic-dialog"/);
+    assert.match(html, /id="infographic-dialog-full"/);
+});
+
 test('direct supporting-page destinations highlight Resource Centre without changing their destination', () => {
     const { run } = setup();
     for (const page of ['scores', 'pillars', 'resources', 'tutorials', 'faq', 'favourites', 'about', 'resource-centre']) {
@@ -257,4 +271,36 @@ test('stale translation dictionaries preserve readable labels rather than showin
     assert.equal(label.textContent, 'Resource Centre');
     assert.equal(errors.length, 1);
     assert.match(errors[0], /Missing translation: nav_resource_centre/);
+});
+
+test('infographics open in a desktop dialog while mobile keeps the full-image link', () => {
+    const { run, context } = setup();
+    const dialog = { showModal() { this.open = true; } };
+    const image = {};
+    const title = {};
+    const fullSizeLink = {};
+    const elements = {
+        'infographic-dialog': dialog,
+        'infographic-dialog-image': image,
+        'infographic-dialog-title': title,
+        'infographic-dialog-full': fullSizeLink
+    };
+    context.document.getElementById = id => elements[id] || null;
+    const link = { href: 'https://example.org/images/RTI.png', dataset: { infographicTitle: 'RTI' } };
+    let prevented = false;
+    context.window.matchMedia = () => ({ matches: false });
+    context.link = link;
+    context.event = { preventDefault() { prevented = true; } };
+    run('openInfographic(link, event)');
+    assert.equal(prevented, true);
+    assert.equal(dialog.open, true);
+    assert.equal(image.src, link.href);
+    assert.equal(image.alt, 'RTI');
+    assert.equal(title.textContent, 'RTI');
+    assert.equal(fullSizeLink.href, link.href);
+
+    prevented = false;
+    context.window.matchMedia = () => ({ matches: true });
+    run('openInfographic(link, event)');
+    assert.equal(prevented, false);
 });

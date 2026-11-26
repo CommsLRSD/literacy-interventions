@@ -1280,6 +1280,21 @@ function openLiteracyPillars(trigger) {
     dialog.querySelector('.pillar-dialog-body').scrollTop = 0;
 }
 
+function openInfographic(link, event) {
+    if (window.matchMedia('(max-width: 768px)').matches) return;
+    const dialog = document.getElementById('infographic-dialog');
+    const image = document.getElementById('infographic-dialog-image');
+    const title = document.getElementById('infographic-dialog-title');
+    const fullSizeLink = document.getElementById('infographic-dialog-full');
+    if (!dialog || !image || !title || !fullSizeLink) return;
+    event.preventDefault();
+    image.src = link.href;
+    image.alt = link.dataset.infographicTitle;
+    title.textContent = link.dataset.infographicTitle;
+    fullSizeLink.href = link.href;
+    dialog.showModal();
+}
+
 // ============================================
 // Navigation
 // ============================================

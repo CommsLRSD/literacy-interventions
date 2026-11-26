@@ -8,7 +8,7 @@
 // the user is online, and the last successful response is served if the
 // network is unavailable.
 
-const CACHE_NAME = 'literacy-interventions-v28';
+const CACHE_NAME = 'literacy-interventions-v29';
 
 // Minimal shell cached up front so the app can still start while offline.
 const PRECACHE_URLS = [
@@ -25,6 +25,9 @@ const PRECACHE_URLS = [
     'images/tutorials/literacy-toolkit.webp',
     'images/tutorials/assessment-schedule.webp',
     'images/tutorials/resource-centre.webp',
+    'images/RTI and MTSS.png',
+    'images/RTI Progress Monitoring Tip Sheet.png',
+    'images/RTI Screening.png',
     'manifest.webmanifest'
 ];
 

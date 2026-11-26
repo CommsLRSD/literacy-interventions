@@ -814,6 +814,30 @@
                 <div class="resources-page-body">
                     <p class="resources-note" data-i18n="resources_note">Documents open in a new tab. Some links are hosted on the LRSD staff SharePoint and require a division sign-in.</p>
 
+                    <section class="resource-group" aria-labelledby="resources-infographics-title">
+                        <h3 class="resource-group-title" id="resources-infographics-title">
+                            <svg class="resource-centre-icon" aria-hidden="true"><use href="#rc-file"/></svg>
+                            <span data-i18n="resources_group_infographics">Infographics</span>
+                        </h3>
+                        <div class="infographic-grid">
+                            <a class="infographic-card" href="images/RTI%20and%20MTSS.png" target="_blank" rel="noopener noreferrer" onclick="openInfographic(this, event)" data-infographic-title="RTI and MTSS">
+                                <img src="images/RTI%20and%20MTSS.png" alt="RTI and MTSS" loading="lazy">
+                                <span class="infographic-card-title">RTI and MTSS</span>
+                                <span class="infographic-card-hint" data-i18n="infographics_view_hint">Preview here or open full size</span>
+                            </a>
+                            <a class="infographic-card" href="images/RTI%20Progress%20Monitoring%20Tip%20Sheet.png" target="_blank" rel="noopener noreferrer" onclick="openInfographic(this, event)" data-infographic-title="RTI Progress Monitoring Tip Sheet">
+                                <img src="images/RTI%20Progress%20Monitoring%20Tip%20Sheet.png" alt="RTI Progress Monitoring Tip Sheet" loading="lazy">
+                                <span class="infographic-card-title">RTI Progress Monitoring Tip Sheet</span>
+                                <span class="infographic-card-hint" data-i18n="infographics_view_hint">Preview here or open full size</span>
+                            </a>
+                            <a class="infographic-card" href="images/RTI%20Screening.png" target="_blank" rel="noopener noreferrer" onclick="openInfographic(this, event)" data-infographic-title="RTI Screening">
+                                <img src="images/RTI%20Screening.png" alt="RTI Screening" loading="lazy">
+                                <span class="infographic-card-title">RTI Screening</span>
+                                <span class="infographic-card-hint" data-i18n="infographics_view_hint">Preview here or open full size</span>
+                            </a>
+                        </div>
+                    </section>
+
                     <div class="resource-group">
                         <h3 class="resource-group-title">
                             <svg class="resource-centre-icon" aria-hidden="true"><use href="#rc-file"/></svg>
@@ -1613,6 +1637,17 @@
             </button>
         </div>
         <div class="resource-centre-drawer-navigation"></div>
+    </dialog>
+
+    <dialog id="infographic-dialog" class="infographic-dialog" aria-labelledby="infographic-dialog-title" onclick="if(event.target===this)this.close()">
+        <header class="infographic-dialog-header">
+            <h2 id="infographic-dialog-title"></h2>
+            <div class="infographic-dialog-actions">
+                <a id="infographic-dialog-full" href="#" target="_blank" rel="noopener noreferrer" data-i18n="infographics_open_full">Open full size</a>
+                <button type="button" onclick="this.closest('dialog').close()" data-i18n="infographics_close">Close</button>
+            </div>
+        </header>
+        <img id="infographic-dialog-image" src="" alt="">
     </dialog>
 
     <!-- Footer -->
