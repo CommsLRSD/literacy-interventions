@@ -54,12 +54,14 @@ test('both main menus group supporting pages under Resource Centre', () => {
 test('Resources lists the three named infographics with full-size links and a preview dialog', () => {
     const html = read('index.html');
     const titles = ['RTI and MTSS', 'RTI Progress Monitoring Tip Sheet', 'RTI Screening'];
-    const resources = html.slice(html.indexOf('<section id="resources-section"'), html.indexOf('<!-- ── FAQ'));
-    assert.match(resources, /data-i18n="resources_group_infographics">Infographics/);
+    const infographics = html.slice(html.indexOf('<section class="resource-group" aria-labelledby="resources-infographics-title">'),
+        html.indexOf('</section>', html.indexOf('<section class="resource-group" aria-labelledby="resources-infographics-title">')));
+    assert.match(infographics, /data-i18n="resources_group_infographics">Infographics/);
+    assert.doesNotMatch(infographics, /<img\b/);
     for (const title of titles) {
-        assert.match(resources, new RegExp(`data-infographic-title="${title}"`));
-        assert.match(resources, new RegExp(`alt="${title}"`));
-        assert.match(resources, new RegExp(`images/${title.replaceAll(' ', '%20')}\\.png`));
+        assert.match(infographics, new RegExp(`data-infographic-title="${title}"`));
+        assert.match(infographics, new RegExp(`class="resource-link-label">${title}</span>`));
+        assert.match(infographics, new RegExp(`images/${title.replaceAll(' ', '%20')}\\.png`));
     }
     assert.match(html, /id="infographic-dialog"/);
     assert.match(html, /id="infographic-dialog-full"/);
