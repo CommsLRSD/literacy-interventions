@@ -44,6 +44,8 @@ test('both main menus group supporting pages under Resource Centre', () => {
     assert.deepEqual([...centre.matchAll(/role="tab" data-page="([^"]+)"/g)].map(match => match[1]),
         ['favourites', 'scores', 'pillars', 'resources', 'tutorials', 'faq', 'about']);
     assert.match(centre, /data-i18n="resource_centre_help"[^]*?id="rc-tab-tutorials"/);
+    assert.match(centre, /id="rc-tab-tutorials"[^]*?<use href="#rc-tutorial"\/>/);
+    assert.match(centre, /id="rc-tab-faq"[^]*?<use href="#rc-help"\/>/);
     assert.match(centre, /onclick="cycleResourceCentre\(-1\)"/);
     assert.match(centre, /onclick="cycleResourceCentre\(1\)"/);
     for (const page of ['favourites', 'scores', 'pillars', 'resources', 'tutorials', 'faq', 'about']) {
