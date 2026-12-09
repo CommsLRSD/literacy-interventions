@@ -845,6 +845,7 @@ function getFlowchartDefs() {
     ]));
 }
 
+// Retained for reference and future Tier 2 integration; new Tier 1 paths bypass this branch.
 function getTier1ApproachNodes() {
     const earlyGrades = ['K', '1', '2'];
     const usesEarlyGradePathway = pathwayContext?.grades?.some(grade => earlyGrades.includes(grade)) === true;
@@ -2607,11 +2608,11 @@ const FLOWCHART_DEFINITIONS = {
                 id: 'tier1-effectiveness',
                 type: 'decision',
                 title: 'Step 2: Result',
-                subtitle: 'Based on {{screener}}, was the instruction effective?',
+                subtitle: 'Based on {{screener}}, was the whole class instruction effective?',
                 description: '',
                 choices: [
                     { id: 'effective', label: 'Instruction Effective', sublabel: 'Subtest result Blue or Green', indicators: ['blue', 'green'], type: 'success', nextNode: 'tier1-success' },
-                    { id: 'ineffective', label: 'Instruction Ineffective', sublabel: 'Subtest result Yellow or Red', indicators: ['yellow', 'red'], type: 'warning', nextNode: 'tier1-approach' }
+                    { id: 'ineffective', label: 'Instruction Ineffective', sublabel: 'Subtest result Yellow or Red', indicators: ['yellow', 'red'], type: 'warning', nextNode: 'tier1-percentage' }
                 ]
             },
             'tier1-success': {

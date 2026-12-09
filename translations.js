@@ -1218,11 +1218,11 @@ const FLOWCHART_DEFINITIONS_FR = {
                 id: 'tier1-effectiveness',
                 type: 'decision',
                 title: '\u00c9tape 2\u00a0: R\u00e9sultat',
-                subtitle: 'D\u2019apr\u00e8s {{screener}}, l\u2019enseignement \u00e9tait-il efficace\u00a0?',
+                subtitle: 'D\u2019apr\u00e8s {{screener}}, l\u2019enseignement \u00e0 toute la classe \u00e9tait-il efficace\u00a0?',
                 description: '',
                 choices: [
                     { id: 'effective', label: 'Enseignement efficace', sublabel: 'R\u00e9sultat du sous-test Bleu ou Vert', indicators: ['blue', 'green'], type: 'success', nextNode: 'tier1-success' },
-                    { id: 'ineffective', label: 'Enseignement inefficace', sublabel: 'R\u00e9sultat du sous-test Jaune ou Rouge', indicators: ['yellow', 'red'], type: 'warning', nextNode: 'tier1-approach' }
+                    { id: 'ineffective', label: 'Enseignement inefficace', sublabel: 'R\u00e9sultat du sous-test Jaune ou Rouge', indicators: ['yellow', 'red'], type: 'warning', nextNode: 'tier1-percentage' }
                 ]
             },
             'tier1-success': {

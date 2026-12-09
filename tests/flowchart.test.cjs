@@ -238,7 +238,7 @@ test('toggling multiple resources updates highlights, accessible state and conti
     }
 });
 
-function setupIndividualPathway(language = 'en', { atResult = false, grade = ['3'] } = {}) {
+function setupIndividualPathway(language = 'en', { atResult = false, grade = ['3'], legacyApproach = true } = {}) {
     const { run } = setup({ language, grade, emptyResources: false });
     run(`
         document.querySelector = () => null;
@@ -246,6 +246,11 @@ function setupIndividualPathway(language = 'en', { atResult = false, grade = ['3
         appState.tierFlowchartData = ${readFileSync(join(__dirname, '..', 'data/tier-flowcharts.json'), 'utf8')};
         appState.selectedProgram = PROGRAM_ENGLISH;
         pathwayContext = { program: PROGRAM_ENGLISH, screener: 'dibels', grades: ${JSON.stringify(grade)} };
+        if (${legacyApproach}) {
+            for (const definitions of [FLOWCHART_DEFINITIONS, FLOWCHART_DEFINITIONS_FR]) {
+                definitions.tier1.nodes['tier1-effectiveness'].choices.find(choice => choice.id === 'ineffective').nextNode = 'tier1-approach';
+            }
+        }
         renderJourney = () => {};
         completeJourneyMap = () => {};
         updateGuidedHome = () => {};
@@ -399,6 +404,22 @@ test('choosing whole class follows the existing result pathways without adding s
         choose(run, choice);
         assert.equal(run('appState.visualFlowchart.currentNodeId'), endpoint);
         assert.equal(run('appState.visualFlowchart.selectedPath.some(step => step.nodeId.startsWith("tier1-student-"))'), false);
+    }
+});
+
+test('new Tier 1 pathways skip the preserved individual-student approach and ask about whole-class instruction', () => {
+    for (const language of ['en', 'fr']) {
+        const { run } = setupIndividualPathway(language, { atResult: true, legacyApproach: false });
+        const effectiveness = run('getFlowchartDefs().tier1.nodes["tier1-effectiveness"]');
+        assert.match(effectiveness.subtitle, /whole class|toute la classe/);
+        assert.match(effectiveness.subtitle, /DIBELS/);
+        assert.doesNotMatch(effectiveness.subtitle, /\{\{screener\}\}/);
+        assert.equal(effectiveness.choices.find(choice => choice.id === 'ineffective').nextNode, 'tier1-percentage');
+        assert.ok(run('getFlowchartDefs().tier1.nodes["tier1-approach"].choices.some(choice => choice.id === "individual")'));
+
+        choose(run, 'ineffective');
+        assert.equal(run('appState.visualFlowchart.currentNodeId'), 'tier1-percentage');
+        assert.equal(run('appState.visualFlowchart.selectedPath.some(step => step.nodeId === "tier1-approach")'), false);
     }
 });
 
