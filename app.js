@@ -2608,7 +2608,7 @@ const FLOWCHART_DEFINITIONS = {
                 id: 'tier1-effectiveness',
                 type: 'decision',
                 title: 'Step 2: Result',
-                subtitle: 'Based on {{screener}}, was the whole class instruction effective?',
+                subtitle: 'Based on {{screener}}, was whole class instruction effective?',
                 description: '',
                 choices: [
                     { id: 'effective', label: 'Instruction Effective', sublabel: 'Subtest result Blue or Green', indicators: ['blue', 'green'], type: 'success', nextNode: 'tier1-success' },

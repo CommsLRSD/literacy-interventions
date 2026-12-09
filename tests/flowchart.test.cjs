@@ -423,6 +423,15 @@ test('new Tier 1 pathways skip the preserved individual-student approach and ask
     }
 });
 
+test('Tier 1 Step 2 renders the selected screener in the exact whole-class question', () => {
+    const { run } = setupIndividualPathway('en', { atResult: true, legacyApproach: false });
+    for (const [id, name] of [['dibels', 'DIBELS'], ['ctopp2', 'CTOPP-2']]) {
+        run(`pathwayContext.screener = ${JSON.stringify(id)};`);
+        const html = run('createIntegratedDecisionNode(getFlowchartDefs().tier1.nodes["tier1-effectiveness"])');
+        assert.ok(html.includes(`<h3>Based on ${name}, was whole class instruction effective?</h3>`));
+    }
+});
+
 test('older whole-class sessions migrate in both languages and invalid student shortcuts are rejected', () => {
     for (const language of ['en', 'fr']) {
         const { run } = setupIndividualPathway(language);
