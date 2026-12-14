@@ -5541,8 +5541,8 @@ function fwLoadResults() {
             const sectionState = { ...wizardState, pillar };
             const items = filtered.filter(item => getMatchingTags(item, sectionState).length);
             if (!items.length) return '';
-            const recommended = items.filter(item => isRecommendedResource(item, sectionState));
-            const ordered = [...recommended, ...items.filter(item => !recommended.includes(item))];
+            const [recommended, other] = partitionResourcesByRecommendation(items, sectionState);
+            const ordered = [...recommended, ...other];
             return `<div class="fw-results-header resource-list-header">${escapeHtml(translatePillar(pillar))}</div>
                 <div class="fw-results-list">${ordered.map(item => {
                 const matchingTags = getMatchingTags(item, sectionState);
@@ -5743,8 +5743,9 @@ function renderTier1ReteachResourceResults(subtest) {
         return `<p class="tier1-reteach-empty">${escapeHtml(t('tier1_reteach_no_resources'))}</p>`;
     }
     const selected = new Set(appState.visualFlowchart?.tier1ReteachResourceIds || []);
+    const [recommended, other] = partitionResourcesByRecommendation(resources, state);
     return `<p class="fw-multi-hint">${escapeHtml(t('tier1_reteach_select_resources'))}</p>
-        <div class="tier1-reteach-resource-results fw-results-list">${resources.map(item => {
+        <div class="tier1-reteach-resource-results fw-results-list">${[...recommended, ...other].map(item => {
         const tags = getMatchingTags(item, state);
         const grades = uniqueSorted(tags.map(tag => tag.gradeRangeText)).join('; ');
         const isSelected = selected.has(item.id);
@@ -9952,6 +9953,13 @@ function isRecommendedResource(item, state) {
     return getMatchingTags(item, state).some(tag => tag.recommended === true);
 }
 
+function partitionResourcesByRecommendation(items, state) {
+    const recommended = [];
+    const other = [];
+    items.forEach(item => (isRecommendedResource(item, state) ? recommended : other).push(item));
+    return [recommended, other];
+}
+
 function buildResourceRecommendationBadgeHtml(item, state) {
     return isRecommendedResource(item, state)
         ? `<span class="resource-recommended-badge" role="img" aria-label="${escapeAttr(t('resource_recommended'))}" title="${escapeAttr(t('resource_recommended'))}">★</span>`
@@ -9959,9 +9967,7 @@ function buildResourceRecommendationBadgeHtml(item, state) {
 }
 
 function buildResourceGroupsHtml(items, state, renderItem, listClass = '') {
-    const recommended = [];
-    const other = [];
-    items.forEach(item => (isRecommendedResource(item, state) ? recommended : other).push(item));
+    const [recommended, other] = partitionResourcesByRecommendation(items, state);
     const renderList = resources => listClass
         ? `<div class="${escapeAttr(listClass)}">${resources.map(renderItem).join('')}</div>`
         : resources.map(renderItem).join('');
