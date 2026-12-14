@@ -4425,7 +4425,7 @@ function refreshVisualFlowchartModal() {
     const getItemCardWidth = item => {
         if (item.type === 'tier-review') return wideCardWidth;
         if (item.type === 'entry') {
-            if (item.entry.isCurrent && item.entry.node.showTier1SubtestResources) return interactiveCardWidth;
+            if (item.entry.isCurrent && item.entry.node.showTier1SubtestResources) return activeLongStepWidth;
             if (item.entry.isCurrent && item.entry.node.type === 'endpoint' && item.entry.node.approach === 'individual') return interactiveCardWidth;
             if (item.entry.isCurrent && item.entry.node.type !== 'endpoint') {
                 // Tier 2 / Tier 3 step 1 starts here and is then widened by

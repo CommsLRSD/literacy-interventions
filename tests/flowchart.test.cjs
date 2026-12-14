@@ -689,6 +689,30 @@ test('visual pathway hosts the interactive Tier 1 reteach endpoint', () => {
     assert.doesNotMatch(visual, /Look at your data and indicate which subtest/);
 });
 
+test('the active Tier 1 reteach card matches the width of Tier 2 resource selection cards', () => {
+    const { run } = setupIndividualPathway('en', { legacyApproach: false });
+    choose(run, 'more-20');
+    run('appState.visualFlowchartModal = { expandedTiers: new Set() };');
+    const cardWidth = html => {
+        const match = html.match(/class="visual-flowchart-card [^"]*visual-flowchart-card-current[^"]*"[^>]*style="left:\d+px;top:\d+px;width:(\d+)px"/);
+        assert.ok(match, 'Expected a positioned active card');
+        return Number(match[1]);
+    };
+    const reteachWidth = cardWidth(renderVisualPathway(run));
+    for (const nodeId of ['tier2-assessment', 'tier2-intervention']) {
+        run(`
+            appState.visualFlowchart.tierId = 'tier2';
+            appState.visualFlowchart.currentNodeId = '${nodeId}';
+            getVisualFlowchartEntries = () => [{
+                node: getFlowchartDefs().tier2.nodes['${nodeId}'],
+                tierId: 'tier2', tierLabel: 'Tier TWO', number: 2,
+                isCurrent: true, isTierFirstStep: false
+            }];
+        `);
+        assert.equal(reteachWidth, cardWidth(renderVisualPathway(run)), nodeId);
+    }
+});
+
 test('terminal pathway actions use a separate footer in both languages and endpoint renderers', () => {
     for (const language of ['en', 'fr']) {
         const { run } = setupIndividualPathway(language);
