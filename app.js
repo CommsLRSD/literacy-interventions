@@ -2614,7 +2614,8 @@ const FLOWCHART_DEFINITIONS = {
                 id: 'tier1-effectiveness',
                 type: 'decision',
                 title: 'Step 2: Result',
-                subtitle: 'Based on {{screener}}, was whole class instruction effective?',
+                subtitle: 'Based on {{screener}}, was WHOLE CLASS instruction effective?',
+                emphasizedPhrase: 'WHOLE CLASS',
                 description: '',
                 choices: [
                     { id: 'effective', label: 'Instruction Effective', sublabel: 'Subtest result Blue or Green', indicators: ['blue', 'green'], type: 'success', nextNode: 'tier1-success' },
@@ -5630,6 +5631,9 @@ function renderDecisionDropdown(nodeData, choice, readOnly = false) {
 // Create integrated decision node
 function createIntegratedDecisionNode(nodeData) {
     const questionHTML = nodeData.approach === 'individual' ? escapeHtml(nodeData.title)
+        : nodeData.emphasizedPhrase
+        ? escapeHtml(nodeData.subtitle).replace(escapeHtml(nodeData.emphasizedPhrase),
+            phrase => `<strong>${phrase}</strong>`)
         : nodeData.id === 'tier1-percentage' && nodeData.guidancePhrase
         ? escapeHtml(nodeData.subtitle).replace(escapeHtml(nodeData.guidancePhrase), () =>
             `<button type="button" class="benchmark-guidance-link" onclick="toggleTier1Guidance(this.closest('#visual-flowchart-modal') ? 'visual-flowchart' : 'flowchart')" aria-haspopup="dialog">${escapeHtml(nodeData.guidancePhrase)}</button>`)

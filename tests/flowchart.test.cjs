@@ -276,10 +276,8 @@ function choose(run, choiceId) {
 }
 
 test('Tier 1 reteach collects a screener-specific subtest and shows only explicitly linked resources', () => {
-    const { run } = setupIndividualPathway();
-    const approach = run('createIntegratedDecisionNode(getTier1ApproachNodes()["tier1-approach"])');
-    assert.match(approach, /<strong>WHOLE CLASS Approach<\/strong>/);
-    choose(run, 'whole-class');
+    const { run } = setupIndividualPathway('en', { legacyApproach: false });
+    assert.equal(run('appState.visualFlowchart.currentNodeId'), 'tier1-percentage');
     choose(run, 'more-20');
 
     const endpoint = run('createIntegratedEndpointNode(getFlowchartDefs().tier1.nodes["tier1-reteach"])');
@@ -465,7 +463,7 @@ test('new Tier 1 pathways skip the preserved individual-student approach and ask
     for (const language of ['en', 'fr']) {
         const { run } = setupIndividualPathway(language, { atResult: true, legacyApproach: false });
         const effectiveness = run('getFlowchartDefs().tier1.nodes["tier1-effectiveness"]');
-        assert.match(effectiveness.subtitle, /whole class|toute la classe/);
+        assert.match(effectiveness.subtitle, /WHOLE CLASS|TOUTE LA CLASSE/);
         assert.match(effectiveness.subtitle, /DIBELS/);
         assert.doesNotMatch(effectiveness.subtitle, /\{\{screener\}\}/);
         assert.equal(effectiveness.choices.find(choice => choice.id === 'ineffective').nextNode, 'tier1-percentage');
@@ -482,8 +480,11 @@ test('Tier 1 Step 2 renders the selected screener in the exact whole-class quest
     for (const [id, name] of [['dibels', 'DIBELS'], ['ctopp2', 'CTOPP-2']]) {
         run(`pathwayContext.screener = ${JSON.stringify(id)};`);
         const html = run('createIntegratedDecisionNode(getFlowchartDefs().tier1.nodes["tier1-effectiveness"])');
-        assert.ok(html.includes(`<h3>Based on ${name}, was whole class instruction effective?</h3>`));
+        assert.ok(html.includes(`<h3>Based on ${name}, was <strong>WHOLE CLASS</strong> instruction effective?</h3>`));
     }
+    const { run: runFrench } = setupIndividualPathway('fr', { atResult: true, legacyApproach: false });
+    const french = runFrench('createIntegratedDecisionNode(getFlowchartDefs().tier1.nodes["tier1-effectiveness"])');
+    assert.match(french, /<strong>TOUTE LA CLASSE<\/strong>/);
 });
 
 test('older whole-class sessions migrate in both languages and invalid student shortcuts are rejected', () => {
