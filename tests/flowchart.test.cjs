@@ -238,7 +238,7 @@ test('toggling multiple resources updates highlights, accessible state and conti
     }
 });
 
-function setupIndividualPathway(language = 'en', { atResult = false, grade = ['3'] } = {}) {
+function setupIndividualPathway(language = 'en', { atResult = false, grade = ['3'], legacyApproach = true } = {}) {
     const { run } = setup({ language, grade, emptyResources: false });
     run(`
         document.querySelector = () => null;
@@ -246,6 +246,11 @@ function setupIndividualPathway(language = 'en', { atResult = false, grade = ['3
         appState.tierFlowchartData = ${readFileSync(join(__dirname, '..', 'data/tier-flowcharts.json'), 'utf8')};
         appState.selectedProgram = PROGRAM_ENGLISH;
         pathwayContext = { program: PROGRAM_ENGLISH, screener: 'dibels', grades: ${JSON.stringify(grade)} };
+        if (${legacyApproach}) {
+            for (const definitions of [FLOWCHART_DEFINITIONS, FLOWCHART_DEFINITIONS_FR]) {
+                definitions.tier1.nodes['tier1-effectiveness'].choices.find(choice => choice.id === 'ineffective').nextNode = 'tier1-approach';
+            }
+        }
         renderJourney = () => {};
         completeJourneyMap = () => {};
         updateGuidedHome = () => {};
@@ -269,6 +274,90 @@ function choose(run, choiceId) {
         makeIntegratedDecision(node.id, choice.id, choice.nextNode);
     }`);
 }
+
+test('Tier 1 reteach collects a screener-specific subtest and shows only explicitly linked resources', () => {
+    const { run } = setupIndividualPathway('en', { legacyApproach: false });
+    assert.equal(run('appState.visualFlowchart.currentNodeId'), 'tier1-percentage');
+    choose(run, 'more-20');
+
+    const endpoint = run('createIntegratedEndpointNode(getFlowchartDefs().tier1.nodes["tier1-reteach"])');
+    assert.match(endpoint, /Look at your data and indicate which subtest your students are having trouble with:/);
+    assert.match(endpoint, /id="tier1-reteach-subtest"/);
+    assert.match(endpoint, /Letter Naming Fluency/);
+    assert.doesNotMatch(endpoint, />Blending</);
+    assert.doesNotMatch(endpoint, />Elision</);
+
+    run("updateTier1ReteachSubtest('PSF')");
+    assert.equal(run('appState.visualFlowchart.tier1ReteachSubtest'), 'PSF');
+    const resources = run('renderTier1ReteachResourceResults(getTier1ReteachSubtests().find(item => item.subtest_code === "PSF"))');
+    assert.match(resources, /Abracadabra/);
+    assert.match(resources, /role="button" aria-pressed="false"/);
+    assert.match(resources, /target="_blank"/);
+    assert.match(resources, /<div class="fw-result-meta">No link available<\/div>/);
+    assert.doesNotMatch(resources, /resource-link-btn-disabled/);
+    const savedSubtest = run('serializeTierPathway(appState.visualFlowchart).tier1ReteachSubtest');
+    assert.equal(savedSubtest, 'PSF');
+    assert.equal(run('validateTierPathway(serializeTierPathway(appState.visualFlowchart)).tier1ReteachSubtest'), 'PSF');
+    const emptyResources = run('renderTier1ReteachResourceResults(getTier1ReteachSubtests().find(item => item.subtest_code === "WRF"))');
+    assert.match(emptyResources, /No resources are explicitly linked to this subtest yet/);
+
+    run("pathwayContext.screener = 'ctopp2'");
+    assert.deepEqual([...run('getTier1ReteachSubtests().map(item => item.subtest_name)')], ['Blending', 'Elision']);
+    const french = setupIndividualPathway('fr');
+    assert.match(french.run('createIntegratedDecisionNode(getTier1ApproachNodes()["tier1-approach"])'),
+        /<strong>Approche pour TOUTE LA CLASSE<\/strong>/);
+});
+
+test('Tier 1 instructional resource choices are filtered, saved, restored and replaced when the subtest changes', () => {
+    const { run } = setupIndividualPathway('en', { legacyApproach: false });
+    choose(run, 'more-20');
+    run(`
+        updateTier1ReteachSubtest('PSF');
+        globalThis.selectedResource = getTier1ReteachResources(getTier1ReteachSubtests().find(item => item.subtest_code === 'PSF'))[0];
+        appState.interventionMenuData.resources.push({
+            id: 'wrong-type', name: 'Not an instructional resource',
+            tags: [{ program: 'English', tier: 1, screener: 'DIBELS', screeners: ['DIBELS'],
+                subtests: ['Phonemic Segmentation Fluency'], resourceType: 'Intervention' }]
+        });
+    `);
+    assert.doesNotMatch(run('renderTier1ReteachResourceResults(getTier1ReteachSubtests().find(item => item.subtest_code === "PSF"))'), /Not an instructional resource/);
+    run("toggleTier1ReteachResource('wrong-type'); toggleTier1ReteachResource(selectedResource.id)");
+    assert.equal(run('appState.visualFlowchart.tier1ReteachResourceIds.length'), 1);
+    assert.match(run('renderTier1ReteachResourceResults(getTier1ReteachSubtests().find(item => item.subtest_code === "PSF"))'), /aria-pressed="true"/);
+    assert.equal(run('getSessionNotes(pathwaySessions[0]).resources[0].item.id'), run('selectedResource.id'));
+    assert.equal(run('readPathwaySessions(JSON.parse(JSON.stringify(pathwaySessions)))[0].resources[0].filters.subtest'), 'Phonemic Segmentation Fluency');
+    assert.equal(run('validateTierPathway(serializeTierPathway(appState.visualFlowchart)).tier1ReteachResourceIds[0]'), run('selectedResource.id'));
+    assert.equal(run('appState.fullJourney[0].tier1ReteachResourceIds[0]'), run('selectedResource.id'));
+    run('toggleTier1ReteachResource(selectedResource.id)');
+    assert.equal(run('getSessionNotes(pathwaySessions[0]).resources.length'), 0);
+    run('toggleTier1ReteachResource(selectedResource.id)');
+    assert.match(run('renderTier1ReteachResourceResults({ subtest_name: "No matching subtest" })'), /No resources are explicitly linked/);
+    run("updateTier1ReteachSubtest('WRF')");
+    assert.equal(run('appState.visualFlowchart.tier1ReteachResourceIds.length'), 0);
+    assert.equal(run('appState.fullJourney[0].tier1ReteachResourceIds.length'), 0);
+    assert.equal(run('getSessionNotes(pathwaySessions[0]).resources.length'), 0);
+});
+
+test('legacy Tier 1 Step 4 shows subtest-linked resources after the screener-specific selection', () => {
+    const { run } = setup({ emptyResources: false });
+    run(`
+        globalThis.legacyContainer = { innerHTML: '', scrollIntoView() {} };
+        globalThis.legacyResults = { innerHTML: '' };
+        document.getElementById = id => id === 'flowchart-container' ? legacyContainer
+            : id === 'tier1-reteach-resource-results' ? legacyResults : null;
+        appState.currentTierFlow = { tier: 1, screener: 'dibels', screenerName: 'DIBELS' };
+        appState.selectedProgram = 'English';
+    `);
+
+    run('tier1MoreThan20Percent()');
+    assert.match(run('legacyContainer.innerHTML'), /Look at your data and indicate which subtest your students are having trouble with:/);
+    assert.match(run('legacyContainer.innerHTML'), /Letter Naming Fluency/);
+    assert.doesNotMatch(run('legacyContainer.innerHTML'), />Blending</);
+
+    run("updateTier1ReteachSubtest('PSF')");
+    assert.match(run('legacyResults.innerHTML'), /Abracadabra/);
+    assert.equal(run('appState.currentTierFlow.tier1ReteachSubtest'), 'PSF');
+});
 
 const individualLeaves = [
     { weakCount: 0, lastChoice: 'proficient', outcome: 'curriculum',
@@ -305,7 +394,7 @@ test('all six PDF routes reach the correct recommendation and return without era
         for (const [id, choice] of Object.entries(original.choices)) assert.deepEqual(after.choices[id], choice);
         assert.equal(after.selectedPath.at(-1).nodeId, 'tier1-percentage');
         assert.equal(run('getSessionNotes(pathwaySessions[0]).outcomes.at(-1).final'), undefined);
-        assert.match(run('getSessionNotes(pathwaySessions[0]).next'), /Whole Class Approach: Step 3: Instruction Ineffective/);
+        assert.match(run('getSessionNotes(pathwaySessions[0]).next'), /WHOLE CLASS Approach: Step 3: Instruction Ineffective/);
 
         // Validate the same serialized state used by reloads and progress transfers.
         run(`savedPathway = readSavedPathway(JSON.parse(JSON.stringify(savedPathway)));
@@ -400,6 +489,34 @@ test('choosing whole class follows the existing result pathways without adding s
         assert.equal(run('appState.visualFlowchart.currentNodeId'), endpoint);
         assert.equal(run('appState.visualFlowchart.selectedPath.some(step => step.nodeId.startsWith("tier1-student-"))'), false);
     }
+});
+
+test('new Tier 1 pathways skip the preserved individual-student approach and ask about whole-class instruction', () => {
+    for (const language of ['en', 'fr']) {
+        const { run } = setupIndividualPathway(language, { atResult: true, legacyApproach: false });
+        const effectiveness = run('getFlowchartDefs().tier1.nodes["tier1-effectiveness"]');
+        assert.match(effectiveness.subtitle, /WHOLE CLASS|TOUTE LA CLASSE/);
+        assert.match(effectiveness.subtitle, /DIBELS/);
+        assert.doesNotMatch(effectiveness.subtitle, /\{\{screener\}\}/);
+        assert.equal(effectiveness.choices.find(choice => choice.id === 'ineffective').nextNode, 'tier1-percentage');
+        assert.ok(run('getFlowchartDefs().tier1.nodes["tier1-approach"].choices.some(choice => choice.id === "individual")'));
+
+        choose(run, 'ineffective');
+        assert.equal(run('appState.visualFlowchart.currentNodeId'), 'tier1-percentage');
+        assert.equal(run('appState.visualFlowchart.selectedPath.some(step => step.nodeId === "tier1-approach")'), false);
+    }
+});
+
+test('Tier 1 Step 2 renders the selected screener in the exact whole-class question', () => {
+    const { run } = setupIndividualPathway('en', { atResult: true, legacyApproach: false });
+    for (const [id, name] of [['dibels', 'DIBELS'], ['ctopp2', 'CTOPP-2']]) {
+        run(`pathwayContext.screener = ${JSON.stringify(id)};`);
+        const html = run('createIntegratedDecisionNode(getFlowchartDefs().tier1.nodes["tier1-effectiveness"])');
+        assert.ok(html.includes(`<h3>Based on ${name}, was <strong>WHOLE CLASS</strong> instruction effective?</h3>`));
+    }
+    const { run: runFrench } = setupIndividualPathway('fr', { atResult: true, legacyApproach: false });
+    const french = runFrench('createIntegratedDecisionNode(getFlowchartDefs().tier1.nodes["tier1-effectiveness"])');
+    assert.match(french, /<strong>TOUTE LA CLASSE<\/strong>/);
 });
 
 test('older whole-class sessions migrate in both languages and invalid student shortcuts are rejected', () => {
@@ -562,6 +679,40 @@ function renderVisualPathway(run) {
     return run('testStage.innerHTML');
 }
 
+test('visual pathway hosts the interactive Tier 1 reteach endpoint', () => {
+    const { run } = setupIndividualPathway('en', { legacyApproach: false });
+    choose(run, 'more-20');
+    run('appState.visualFlowchartModal = { expandedTiers: new Set() };');
+    const visual = renderVisualPathway(run);
+    assert.match(visual, /visual-flowchart-card-current visual-flowchart-card-interactive/);
+    assert.match(visual, /visual-flowchart-active-host/);
+    assert.doesNotMatch(visual, /Look at your data and indicate which subtest/);
+});
+
+test('the active Tier 1 reteach card matches the width of Tier 2 resource selection cards', () => {
+    const { run } = setupIndividualPathway('en', { legacyApproach: false });
+    choose(run, 'more-20');
+    run('appState.visualFlowchartModal = { expandedTiers: new Set() };');
+    const cardWidth = html => {
+        const match = html.match(/class="visual-flowchart-card [^"]*visual-flowchart-card-current[^"]*"[^>]*style="left:\d+px;top:\d+px;width:(\d+)px"/);
+        assert.ok(match, 'Expected a positioned active card');
+        return Number(match[1]);
+    };
+    const reteachWidth = cardWidth(renderVisualPathway(run));
+    for (const nodeId of ['tier2-assessment', 'tier2-intervention']) {
+        run(`
+            appState.visualFlowchart.tierId = 'tier2';
+            appState.visualFlowchart.currentNodeId = '${nodeId}';
+            getVisualFlowchartEntries = () => [{
+                node: getFlowchartDefs().tier2.nodes['${nodeId}'],
+                tierId: 'tier2', tierLabel: 'Tier TWO', number: 2,
+                isCurrent: true, isTierFirstStep: false
+            }];
+        `);
+        assert.equal(reteachWidth, cardWidth(renderVisualPathway(run)), nodeId);
+    }
+});
+
 test('terminal pathway actions use a separate footer in both languages and endpoint renderers', () => {
     for (const language of ['en', 'fr']) {
         const { run } = setupIndividualPathway(language);
@@ -595,7 +746,12 @@ test('potential endpoints and tier review cards keep their continuation controls
         run('appState.visualFlowchartModal = { expandedTiers: new Set() };');
         const html = renderVisualPathway(run);
         const handler = choice === 'more-20' ? 'restartTier1VisualIntegrated' : 'confirmVisualFlowchartTierTransition';
-        assert.match(html, new RegExp(`<div class="pathway-card-actions">\\s*<button[^>]+onclick="${handler}\\(\\)"`));
+        if (choice === 'more-20') {
+            const endpoint = run('createIntegratedEndpointNode(getFlowchartDefs().tier1.nodes["tier1-reteach"])');
+            assert.match(endpoint, new RegExp(`<div class="pathway-card-actions">[\\s\\S]*onclick="${handler}\\(\\)"`));
+        } else {
+            assert.match(html, new RegExp(`<div class="pathway-card-actions">\\s*<button[^>]+onclick="${handler}\\(\\)"`));
+        }
         if (choice === 'less-20') {
             run(`
                 appState.visualFlowchart.pendingTierTransition = 'tier3';

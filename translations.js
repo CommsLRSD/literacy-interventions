@@ -456,7 +456,12 @@ const TRANSLATIONS = {
         fc_back: 'Restart',
         tier1_approach_title: 'Step 3: Choose an Approach',
         tier1_approach_question: 'Choose an approach',
-        tier1_whole_class: 'Whole Class Approach',
+        tier1_whole_class: 'WHOLE CLASS Approach',
+        tier1_reteach_prompt: 'Look at your data and indicate which subtest your students are having trouble with:',
+        tier1_reteach_select_subtest: 'Subtest',
+        tier1_reteach_choose_subtest: 'Choose a subtest',
+        tier1_reteach_select_resources: 'Select the instructional resources you plan to use.',
+        tier1_reteach_no_resources: 'No resources are explicitly linked to this subtest yet.',
         tier1_individual: 'Individual Student Approach',
         tier1_return_whole_class: 'Return to Whole Class Approach',
         tier1_individual_outcome: 'Individual Student Approach: Recommendation',
@@ -1046,7 +1051,12 @@ const TRANSLATIONS = {
         fc_back: 'Recommencer',
         tier1_approach_title: 'Étape 3 : Choisir une approche',
         tier1_approach_question: 'Choisir une approche',
-        tier1_whole_class: 'Approche pour toute la classe',
+        tier1_whole_class: 'Approche pour TOUTE LA CLASSE',
+        tier1_reteach_prompt: 'Examinez vos données et indiquez le sous-test qui pose problème à vos élèves :',
+        tier1_reteach_select_subtest: 'Sous-test',
+        tier1_reteach_choose_subtest: 'Choisissez un sous-test',
+        tier1_reteach_select_resources: 'Sélectionnez les ressources pédagogiques que vous prévoyez utiliser.',
+        tier1_reteach_no_resources: 'Aucune ressource n’est explicitement liée à ce sous-test pour le moment.',
         tier1_individual: 'Approche individuelle pour un élève',
         tier1_return_whole_class: 'Revenir à l’approche pour toute la classe',
         tier1_individual_outcome: 'Approche individuelle pour un élève : Recommandation',
@@ -1218,11 +1228,12 @@ const FLOWCHART_DEFINITIONS_FR = {
                 id: 'tier1-effectiveness',
                 type: 'decision',
                 title: '\u00c9tape 2\u00a0: R\u00e9sultat',
-                subtitle: 'D\u2019apr\u00e8s {{screener}}, l\u2019enseignement \u00e9tait-il efficace\u00a0?',
+                subtitle: 'D\u2019apr\u00e8s {{screener}}, l\u2019enseignement \u00e0 TOUTE LA CLASSE \u00e9tait-il efficace\u00a0?',
+                emphasizedPhrase: 'TOUTE LA CLASSE',
                 description: '',
                 choices: [
                     { id: 'effective', label: 'Enseignement efficace', sublabel: 'R\u00e9sultat du sous-test Bleu ou Vert', indicators: ['blue', 'green'], type: 'success', nextNode: 'tier1-success' },
-                    { id: 'ineffective', label: 'Enseignement inefficace', sublabel: 'R\u00e9sultat du sous-test Jaune ou Rouge', indicators: ['yellow', 'red'], type: 'warning', nextNode: 'tier1-approach' }
+                    { id: 'ineffective', label: 'Enseignement inefficace', sublabel: 'R\u00e9sultat du sous-test Jaune ou Rouge', indicators: ['yellow', 'red'], type: 'warning', nextNode: 'tier1-percentage' }
                 ]
             },
             'tier1-success': {
@@ -1259,7 +1270,8 @@ const FLOWCHART_DEFINITIONS_FR = {
                 type: 'endpoint',
                 status: 'warning',
                 title: 'Réenseigner le curriculum général',
-                descriptionHtml: 'Considérez les points faibles identifiés par le dépistage en littératie. Utilisez le <a href="#interventions" onclick="navigateToPage(\'interventions\'); return false;">menu des interventions</a> pour trouver des ressources.',
+                description: TRANSLATIONS.fr.tier1_reteach_prompt,
+                showTier1SubtestResources: true,
                 actionButton: { text: 'Recommencer le palier 1', action: 'restartTier1Visual' }
             }
         }

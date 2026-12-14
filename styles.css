@@ -5617,6 +5617,36 @@ details > p {
 .endpoint-card h2 { font-size: 1.3rem; font-weight: 700; margin-bottom: var(--space-xs); }
 .endpoint-card p { font-size: 0.9rem; }
 
+.tier1-reteach-support {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-sm);
+  margin-top: var(--space-md);
+}
+
+.tier1-reteach-resource-results {
+  gap: var(--space-sm);
+  min-width: 0;
+  max-height: 18rem;
+  overflow-y: auto;
+}
+
+.tier1-reteach-resource-results .fw-result-item {
+  flex-wrap: wrap;
+}
+
+.tier1-reteach-resource-results .fw-result-info {
+  flex-basis: 8rem;
+  overflow-wrap: anywhere;
+}
+
+.tier1-reteach-resource-results .resource-action .material-symbols-rounded {
+  max-width: 100%;
+  overflow: hidden;
+}
+
+.tier1-reteach-empty { margin: 0; }
+
 .endpoint-card.endpoint-success { background: var(--effective-bg); border-color: var(--effective); }
 .endpoint-card.endpoint-info    { background: var(--effective-bg); border-color: var(--effective); }
 .endpoint-card.endpoint-warning { background: var(--ineffective-bg); border-color: var(--ineffective); }
