@@ -293,6 +293,8 @@ test('Tier 1 reteach collects a screener-specific subtest and shows only explici
     assert.match(resources, /Abracadabra/);
     assert.match(resources, /role="button" aria-pressed="false"/);
     assert.match(resources, /target="_blank"/);
+    assert.match(resources, /<div class="fw-result-meta">No link available<\/div>/);
+    assert.doesNotMatch(resources, /resource-link-btn-disabled/);
     const savedSubtest = run('serializeTierPathway(appState.visualFlowchart).tier1ReteachSubtest');
     assert.equal(savedSubtest, 'PSF');
     assert.equal(run('validateTierPathway(serializeTierPathway(appState.visualFlowchart)).tier1ReteachSubtest'), 'PSF');

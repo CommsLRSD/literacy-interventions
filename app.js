@@ -5753,10 +5753,11 @@ function renderTier1ReteachResourceResults(subtest) {
             const lang = getResourceUrlLang(item, url);
             const title = `${t('filter_view_resource')}: ${item.name}${lang ? ` (${lang})` : ''}`;
             return `<a class="fw-result-link resource-action" href="${escapeAttr(url)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" aria-label="${escapeAttr(title)}" title="${escapeAttr(title)}"><span class="material-symbols-rounded" aria-hidden="true" translate="no">open_in_new</span></a>`;
-        }).join('') || `<span class="resource-link-btn resource-link-btn-disabled">${escapeHtml(t('filter_no_link'))}</span>`;
+        }).join('');
         return `<div class="fw-result-item${isSelected ? ' is-selected' : ''}" role="button" aria-pressed="${isSelected}" tabindex="0" data-resource-id="${escapeAttr(item.id)}" onclick="${activate}" onkeydown="if(event.target===this&&(event.key==='Enter'||event.key===' ')){event.preventDefault();${activate}}">
             <div class="fw-result-info"><div class="fw-result-name">${escapeHtml(item.name)}${buildResourceRecommendationBadgeHtml(item, state)}</div>
-                ${grades ? `<div class="fw-result-meta">${escapeHtml(t('fw_grade_prefix'))} ${escapeHtml(grades)}</div>` : ''}</div>
+                ${grades ? `<div class="fw-result-meta">${escapeHtml(t('fw_grade_prefix'))} ${escapeHtml(grades)}</div>` : ''}
+                ${links ? '' : `<div class="fw-result-meta">${escapeHtml(t('filter_no_link'))}</div>`}</div>
             ${buildFavouriteButtonHtml(item)}${links}
         </div>`;
     }).join('')}</div>`;
