@@ -5626,13 +5626,8 @@ details > p {
 .tier1-reteach-resource-results {
   display: grid;
   gap: var(--space-sm);
-}
-
-.tier1-reteach-resource-type {
-  margin-bottom: var(--space-xs);
-  color: var(--text-secondary);
-  font-size: 0.8rem;
-  font-weight: 600;
+  max-height: 18rem;
+  overflow-y: auto;
 }
 
 .tier1-reteach-empty { margin: 0; }

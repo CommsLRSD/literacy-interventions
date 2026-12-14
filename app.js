@@ -449,6 +449,7 @@ function serializeTierPathway(vf) {
             Array.isArray(choice.pillars) ? { id: choice.id, pillars: choice.pillars.slice() } : { id: choice.id }])),
         checklistChecked: vf.checklistChecked || {},
         tier1ReteachSubtest: vf.tier1ReteachSubtest || '',
+        tier1ReteachResourceIds: (vf.tier1ReteachResourceIds || []).slice(),
         layoutMode: normalizeJourneyLayoutMode(vf.layoutMode)
     };
 }
@@ -544,7 +545,10 @@ function validateTierPathway(raw, program = appState.selectedProgram) {
     const hasReteachEndpoint = raw.tierId === 'tier1' && selectedPath.some(step => step.nodeId === 'tier1-reteach');
     const tier1ReteachSubtest = hasReteachEndpoint && knownReteachSubtests.has(raw.tier1ReteachSubtest)
         ? raw.tier1ReteachSubtest : '';
-    return { tierId: raw.tierId, selectedPath, choices, checklistChecked: checked, tier1ReteachSubtest,
+    const tier1ReteachResourceIds = tier1ReteachSubtest && Array.isArray(raw.tier1ReteachResourceIds)
+        ? [...new Set(raw.tier1ReteachResourceIds.filter(id => getAllResources().some(item => item.id === id)))].slice(0, 100)
+        : [];
+    return { tierId: raw.tierId, selectedPath, choices, checklistChecked: checked, tier1ReteachSubtest, tier1ReteachResourceIds,
         layoutMode: normalizeJourneyLayoutMode(raw.layoutMode) };
 }
 
@@ -4421,6 +4425,7 @@ function refreshVisualFlowchartModal() {
     const getItemCardWidth = item => {
         if (item.type === 'tier-review') return wideCardWidth;
         if (item.type === 'entry') {
+            if (item.entry.isCurrent && item.entry.node.showTier1SubtestResources) return interactiveCardWidth;
             if (item.entry.isCurrent && item.entry.node.type === 'endpoint' && item.entry.node.approach === 'individual') return interactiveCardWidth;
             if (item.entry.isCurrent && item.entry.node.type !== 'endpoint') {
                 // Tier 2 / Tier 3 step 1 starts here and is then widened by
@@ -4519,7 +4524,8 @@ function refreshVisualFlowchartModal() {
         const cardIcon = entry.node.type === 'endpoint'
             ? (ICONS[entry.node.status] || ICONS.info)
             : getStepTypeIcon(entry.node.type);
-        const isInteractive = entry.isCurrent && entry.node.type !== 'endpoint';
+        const interactiveEndpoint = entry.isCurrent && entry.node.showTier1SubtestResources;
+        const isInteractive = entry.isCurrent && (entry.node.type !== 'endpoint' || interactiveEndpoint);
         const tag = position && (item.expandedTierId || (entry.canRevisit && entry.node.type !== 'endpoint')) ? 'button' : 'article';
         const collapseLabel = t('fc_visual_tier_collapse');
         const revisit = item.expandedTierId
@@ -4561,10 +4567,10 @@ function refreshVisualFlowchartModal() {
                 <span class="visual-flowchart-card-copy">
                     ${entry.node.approach === 'individual' && !isInteractive && !isIndividualOutcome ? `<h3 class="visual-flowchart-individual-heading">${escapeHtml(entry.node.title)}</h3>` : ''}
                     ${!usesChoiceAsTitle && answer && !isDuplicateStepSummary(answer, displayTitle) ? `<span class="visual-flowchart-card-answer">${escapeHtml(answer)}</span>` : ''}
-                    ${entry.node.type === 'endpoint' && endpointDescription ? (isIndividualOutcome ? `<h3 class="individual-recommendation">${endpointDescription}</h3>` : `<span class="visual-flowchart-card-answer">${endpointDescription}</span>`) : ''}
+                    ${entry.node.type === 'endpoint' && endpointDescription && !interactiveEndpoint ? (isIndividualOutcome ? `<h3 class="individual-recommendation">${endpointDescription}</h3>` : `<span class="visual-flowchart-card-answer">${endpointDescription}</span>`) : ''}
                     ${collapseLabelHTML}
                 </span>
-                ${entry.node.type === 'endpoint' && position && !item.expandedTierId && (endpointAction || sessionActions) ? `<div class="pathway-card-actions">${endpointAction + sessionActions}</div>` : ''}
+                ${entry.node.type === 'endpoint' && !interactiveEndpoint && position && !item.expandedTierId && (endpointAction || sessionActions) ? `<div class="pathway-card-actions">${endpointAction + sessionActions}</div>` : ''}
                 ${isInteractive ? '<div class="visual-flowchart-active-host"></div>' : ''}
             </${tag}>`;
     };
@@ -5719,22 +5725,40 @@ function getTier1ReteachScreenerId() {
 function getTier1ReteachResourceState(subtestName) {
     return {
         program: appState.selectedProgram || PROGRAM_ENGLISH,
+        tier: '1',
+        resourceType: 'Instructional Resource',
         screener: getTier1ReteachScreenerId(),
         subtest: subtestName
     };
 }
 
+function getTier1ReteachResources(subtest) {
+    return getFilteredResources(getTier1ReteachResourceState(subtest.subtest_name));
+}
+
 function renderTier1ReteachResourceResults(subtest) {
     const state = getTier1ReteachResourceState(subtest.subtest_name);
-    const resources = getAllResources().filter(item => getMatchingTags(item, state).length > 0);
+    const resources = getTier1ReteachResources(subtest);
     if (!resources.length) {
         return `<p class="tier1-reteach-empty">${escapeHtml(t('tier1_reteach_no_resources'))}</p>`;
     }
-    return `<div class="tier1-reteach-resource-results">${resources.map(item => {
+    const selected = new Set(appState.visualFlowchart?.tier1ReteachResourceIds || []);
+    return `<p class="fw-multi-hint">${escapeHtml(t('tier1_reteach_select_resources'))}</p>
+        <div class="tier1-reteach-resource-results fw-results-list">${resources.map(item => {
         const tags = getMatchingTags(item, state);
-        const types = uniqueSorted(tags.map(tag =>
-            `${translateResourceType(tag.resourceType)} · ${t('fw_context_tier')(tag.tier)}`));
-        return `<div><div class="tier1-reteach-resource-type">${types.map(escapeHtml).join('; ')}</div>${buildResourceCardHtml(item, state)}</div>`;
+        const grades = uniqueSorted(tags.map(tag => tag.gradeRangeText)).join('; ');
+        const isSelected = selected.has(item.id);
+        const activate = 'toggleTier1ReteachResource(this.dataset.resourceId)';
+        const links = getResourceUrls(item, state).map(url => {
+            const lang = getResourceUrlLang(item, url);
+            const title = `${t('filter_view_resource')}: ${item.name}${lang ? ` (${lang})` : ''}`;
+            return `<a class="fw-result-link resource-action" href="${escapeAttr(url)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" aria-label="${escapeAttr(title)}" title="${escapeAttr(title)}"><span class="material-symbols-rounded" aria-hidden="true" translate="no">open_in_new</span></a>`;
+        }).join('') || `<span class="resource-link-btn resource-link-btn-disabled">${escapeHtml(t('filter_no_link'))}</span>`;
+        return `<div class="fw-result-item${isSelected ? ' is-selected' : ''}" role="button" aria-pressed="${isSelected}" tabindex="0" data-resource-id="${escapeAttr(item.id)}" onclick="${activate}" onkeydown="if(event.target===this&&(event.key==='Enter'||event.key===' ')){event.preventDefault();${activate}}">
+            <div class="fw-result-info"><div class="fw-result-name">${escapeHtml(item.name)}${buildResourceRecommendationBadgeHtml(item, state)}</div>
+                ${grades ? `<div class="fw-result-meta">${escapeHtml(t('fw_grade_prefix'))} ${escapeHtml(grades)}</div>` : ''}</div>
+            ${buildFavouriteButtonHtml(item)}${links}
+        </div>`;
     }).join('')}</div>`;
 }
 
@@ -5764,13 +5788,38 @@ function updateTier1ReteachSubtest(subtestCode) {
     const subtest = getTier1ReteachSubtests().find(item => item.subtest_code === subtestCode);
     const vf = appState.visualFlowchart;
     if (!vf) return;
-    vf.tier1ReteachSubtest = subtest?.subtest_code || '';
+    const nextCode = subtest?.subtest_code || '';
+    if (vf.tier1ReteachSubtest !== nextCode) vf.tier1ReteachResourceIds = [];
+    vf.tier1ReteachSubtest = nextCode;
     if (appState.currentTierFlow?.tier === 1) {
         appState.currentTierFlow.tier1ReteachSubtest = vf.tier1ReteachSubtest;
     }
     const results = document.getElementById('tier1-reteach-resource-results');
     if (results) results.innerHTML = subtest ? renderTier1ReteachResourceResults(subtest) : '';
+    if (appState.visualFlowchartModal) {
+        requestAnimationFrame(() => fitRenderedVisualFlowchart(
+            document.getElementById('visual-flowchart-stage'), document.getElementById('visual-flowchart-viewport')));
+    }
     if (pathwayContext && vf.tierId === 'tier1' && vf.currentNodeId === 'tier1-reteach') {
+        saveCurrentTierToFullJourney();
+        savePathwayProgress();
+    }
+}
+
+function toggleTier1ReteachResource(resourceId) {
+    const vf = appState.visualFlowchart;
+    const subtest = getTier1ReteachSubtests().find(item => item.subtest_code === vf?.tier1ReteachSubtest);
+    if (!subtest || !getTier1ReteachResources(subtest).some(item => item.id === resourceId)) return;
+    const ids = vf.tier1ReteachResourceIds || [];
+    vf.tier1ReteachResourceIds = ids.includes(resourceId) ? ids.filter(id => id !== resourceId) : [...ids, resourceId];
+    const selected = new Set(vf.tier1ReteachResourceIds);
+    document.getElementById('tier1-reteach-resource-results')?.querySelectorAll('.fw-result-item[data-resource-id]').forEach(item => {
+        const active = selected.has(item.dataset.resourceId);
+        item.classList.toggle('is-selected', active);
+        item.setAttribute('aria-pressed', String(active));
+    });
+    if (pathwayContext && vf.tierId === 'tier1' && vf.currentNodeId === 'tier1-reteach') {
+        saveCurrentTierToFullJourney();
         savePathwayProgress();
     }
 }
@@ -6224,7 +6273,9 @@ function saveCurrentTierToFullJourney() {
     const snapshot = {
         tierId: vf.tierId,
         selectedPath: vf.selectedPath.slice(),
-        choices: Object.assign({}, vf.choices)
+        choices: Object.assign({}, vf.choices),
+        tier1ReteachSubtest: vf.tier1ReteachSubtest || '',
+        tier1ReteachResourceIds: (vf.tier1ReteachResourceIds || []).slice()
     };
     if (existingIdx !== -1) {
         // Also remove any snapshots for tiers that came after this one,
@@ -9396,7 +9447,7 @@ function readPathwaySessions(raw) {
                         ? { nodeId: resource.nodeId, tierId: resource.tierId } : {}),
                     filters: {
                     program: session.context.program,
-                    ...Object.fromEntries(['tier', 'pillar', 'resourceType', 'screener'].filter(field =>
+                    ...Object.fromEntries(['tier', 'pillar', 'resourceType', 'screener', 'subtest'].filter(field =>
                         validId(resource.filters?.[field])).map(field => [field, resource.filters[field]])),
                     grade: getValidPathwayGrades(session.context.program, resource.filters?.grade)
                 } }))
@@ -9442,6 +9493,16 @@ function savePathwaySession() {
                     tier: choice.tierId.replace('tier', ''), screener: getPathwayScreenerId(), grade: pathwayContext.grades } };
         });
     });
+    const reteach = tiers.find(tier => tier.tierId === 'tier1' &&
+        tier.selectedPath?.some(step => step.nodeId === 'tier1-reteach'));
+    const subtest = getTier1ReteachSubtests().find(item => item.subtest_code === reteach?.tier1ReteachSubtest);
+    if (subtest) {
+        const filters = getTier1ReteachResourceState(subtest.subtest_name);
+        const available = new Set(getFilteredResources(filters).map(item => item.id));
+        (reteach.tier1ReteachResourceIds || []).filter(id => available.has(id)).forEach(id => {
+            session.resources.push({ id, nodeId: 'tier1-reteach', tierId: 'tier1', filters });
+        });
+    }
 }
 
 function saveSessionResource(nodeId, resourceId) {
