@@ -448,6 +448,7 @@ function serializeTierPathway(vf) {
         choices: Object.fromEntries(Object.entries(vf.choices || {}).map(([id, choice]) => [id,
             Array.isArray(choice.pillars) ? { id: choice.id, pillars: choice.pillars.slice() } : { id: choice.id }])),
         checklistChecked: vf.checklistChecked || {},
+        tier1ReteachSubtest: vf.tier1ReteachSubtest || '',
         layoutMode: normalizeJourneyLayoutMode(vf.layoutMode)
     };
 }
@@ -538,7 +539,12 @@ function validateTierPathway(raw, program = appState.selectedProgram) {
         }
         selectedPath.push({ nodeId: step.nodeId, fromNodeId: previous?.nodeId || null, choiceId: previous ? choices[previous.nodeId]?.id : null });
     }
-    return { tierId: raw.tierId, selectedPath, choices, checklistChecked: checked,
+    const knownReteachSubtests = new Set((appState.interventionMenuData?.screeners || [])
+        .flatMap(screener => (screener.subtests || []).map(subtest => subtest.subtest_code).filter(Boolean)));
+    const hasReteachEndpoint = raw.tierId === 'tier1' && selectedPath.some(step => step.nodeId === 'tier1-reteach');
+    const tier1ReteachSubtest = hasReteachEndpoint && knownReteachSubtests.has(raw.tier1ReteachSubtest)
+        ? raw.tier1ReteachSubtest : '';
+    return { tierId: raw.tierId, selectedPath, choices, checklistChecked: checked, tier1ReteachSubtest,
         layoutMode: normalizeJourneyLayoutMode(raw.layoutMode) };
 }
 
@@ -2653,7 +2659,8 @@ const FLOWCHART_DEFINITIONS = {
                 type: 'endpoint',
                 status: 'warning',
                 title: 'Reteach General Curriculum',
-                descriptionHtml: 'Consider areas of weakness discovered via Literacy Screener. Use the <a href="#interventions" onclick="navigateToPage(\'interventions\'); return false;">Interventions Menu</a> to find resources.',
+                description: t('tier1_reteach_prompt'),
+                showTier1SubtestResources: true,
                 actionButton: { text: 'Restart Tier 1', action: 'restartTier1Visual' }
             }
         }
@@ -5682,6 +5689,88 @@ function createIntegratedDecisionNode(nodeData) {
     `;
 }
 
+function getTier1ReteachSubtests() {
+    const screenerId = getTier1ReteachScreenerId();
+    const screener = (appState.interventionMenuData?.screeners || [])
+        .find(item => resolveScreenerId(item.screener_id) === screenerId);
+    const seen = new Set();
+    return (screener?.subtests || []).filter(subtest => {
+        const code = String(subtest.subtest_code || '').trim();
+        const name = String(subtest.subtest_name || '').trim();
+        if (!code || !name || seen.has(code)) return false;
+        seen.add(code);
+        return true;
+    });
+}
+
+function getTier1ReteachScreenerId() {
+    const flowScreenerId = resolveScreenerId(
+        appState.currentTierFlow?.screenerName || appState.currentTierFlow?.screener
+    );
+    return appState.currentTierFlow?.tier === 1
+        ? flowScreenerId || getPathwayScreenerId() || ''
+        : getPathwayScreenerId() || flowScreenerId || '';
+}
+
+function getTier1ReteachResourceState(subtestName) {
+    return {
+        program: appState.selectedProgram || PROGRAM_ENGLISH,
+        screener: getTier1ReteachScreenerId(),
+        subtest: subtestName
+    };
+}
+
+function renderTier1ReteachResourceResults(subtest) {
+    const state = getTier1ReteachResourceState(subtest.subtest_name);
+    const resources = getAllResources().filter(item => getMatchingTags(item, state).length > 0);
+    if (!resources.length) {
+        return `<p class="tier1-reteach-empty">${escapeHtml(t('tier1_reteach_no_resources'))}</p>`;
+    }
+    return `<div class="tier1-reteach-resource-results">${resources.map(item => {
+        const tags = getMatchingTags(item, state);
+        const types = uniqueSorted(tags.map(tag =>
+            `${translateResourceType(tag.resourceType)} · ${t('fw_context_tier')(tag.tier)}`));
+        return `<div><div class="tier1-reteach-resource-type">${types.map(escapeHtml).join('; ')}</div>${buildResourceCardHtml(item, state)}</div>`;
+    }).join('')}</div>`;
+}
+
+function createTier1ReteachSubtestResourcesHtml() {
+    const options = getTier1ReteachSubtests();
+    const selectedCode = appState.currentTierFlow?.tier === 1
+        ? appState.currentTierFlow.tier1ReteachSubtest || ''
+        : appState.visualFlowchart?.tier1ReteachSubtest || '';
+    const validSelectedCode = options.some(item => item.subtest_code === selectedCode) ? selectedCode : '';
+    const selectedSubtest = options.find(item => item.subtest_code === validSelectedCode);
+    return `
+        <div class="tier1-reteach-support">
+            <label class="fw-select-label" for="tier1-reteach-subtest">${escapeHtml(t('tier1_reteach_select_subtest'))}</label>
+            <select id="tier1-reteach-subtest" class="fw-select" aria-label="${escapeAttr(t('tier1_reteach_select_subtest'))}"
+                onchange="updateTier1ReteachSubtest(this.value)">
+                <option value="" disabled${validSelectedCode ? '' : ' selected'}>${escapeHtml(t('tier1_reteach_choose_subtest'))}</option>
+                ${options.map(item => `<option value="${escapeAttr(item.subtest_code)}"${item.subtest_code === validSelectedCode ? ' selected' : ''}>${escapeHtml(item.subtest_name)}</option>`).join('')}
+            </select>
+            <div id="tier1-reteach-resource-results" aria-live="polite">
+                ${selectedSubtest ? renderTier1ReteachResourceResults(selectedSubtest) : ''}
+            </div>
+        </div>
+    `;
+}
+
+function updateTier1ReteachSubtest(subtestCode) {
+    const subtest = getTier1ReteachSubtests().find(item => item.subtest_code === subtestCode);
+    const vf = appState.visualFlowchart;
+    if (!vf) return;
+    vf.tier1ReteachSubtest = subtest?.subtest_code || '';
+    if (appState.currentTierFlow?.tier === 1) {
+        appState.currentTierFlow.tier1ReteachSubtest = vf.tier1ReteachSubtest;
+    }
+    const results = document.getElementById('tier1-reteach-resource-results');
+    if (results) results.innerHTML = subtest ? renderTier1ReteachResourceResults(subtest) : '';
+    if (pathwayContext && vf.tierId === 'tier1' && vf.currentNodeId === 'tier1-reteach') {
+        savePathwayProgress();
+    }
+}
+
 // Create integrated info node
 function createIntegratedInfoNode(nodeData) {
     const featuresHTML = nodeData.features ? `
@@ -5761,6 +5850,8 @@ function createIntegratedEndpointNode(nodeData) {
         !tierTransitionActions.has(nodeData.secondaryAction?.action);
 
     const downloadButtonHTML = isTerminalEndpoint ? renderSessionDownloadButtonHtml() : '';
+    const tier1SubtestResourcesHTML = nodeData.showTier1SubtestResources
+        ? createTier1ReteachSubtestResourcesHtml() : '';
 
     // Whitelist of allowed action names for security
     const allowedActions = ['startTier2Visual', 'startTier3Visual', 'restartTier1Visual', 'restartTier2Visual', 'continueWholeClass'];
@@ -5794,6 +5885,7 @@ function createIntegratedEndpointNode(nodeData) {
             ${nodeData.descriptionHtml || nodeData.description ? (nodeData.approach === 'individual'
                 ? `<h3 class="individual-recommendation">${nodeData.descriptionHtml || escapeHtml(nodeData.description)}</h3>`
                 : `<p>${nodeData.descriptionHtml || escapeHtml(nodeData.description)}</p>`) : ''}
+            ${tier1SubtestResourcesHTML}
             ${warningBoxHTML}
             ${recommendationsHTML}
             <div class="pathway-card-actions">
@@ -8130,7 +8222,8 @@ function tier1MoreThan20Percent() {
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
                     </div>
                     <h2>Core Instruction Needs Adjustment</h2>
-                    <p>When more than 20% of students are unsuccessful, the core instruction may need to be re-examined and adjusted.</p>
+                    <p>${escapeHtml(t('tier1_reteach_prompt'))}</p>
+                    ${createTier1ReteachSubtestResourcesHtml()}
                     
                     <div class="recommendation-box">
                         <h3>Recommended Actions:</h3>

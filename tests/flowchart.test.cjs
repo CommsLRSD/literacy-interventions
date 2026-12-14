@@ -275,6 +275,60 @@ function choose(run, choiceId) {
     }`);
 }
 
+test('Tier 1 reteach collects a screener-specific subtest and shows only explicitly linked resources', () => {
+    const { run } = setupIndividualPathway();
+    const approach = run('createIntegratedDecisionNode(getTier1ApproachNodes()["tier1-approach"])');
+    assert.match(approach, /<strong>WHOLE CLASS Approach<\/strong>/);
+    choose(run, 'whole-class');
+    choose(run, 'more-20');
+
+    const endpoint = run('createIntegratedEndpointNode(getFlowchartDefs().tier1.nodes["tier1-reteach"])');
+    assert.match(endpoint, /Look at your data and indicate which subtest your students are having trouble with:/);
+    assert.match(endpoint, /id="tier1-reteach-subtest"/);
+    assert.match(endpoint, /Letter Naming Fluency/);
+    assert.doesNotMatch(endpoint, />Blending</);
+    assert.doesNotMatch(endpoint, />Elision</);
+
+    run("updateTier1ReteachSubtest('PSF')");
+    assert.equal(run('appState.visualFlowchart.tier1ReteachSubtest'), 'PSF');
+    const resources = run('renderTier1ReteachResourceResults(getTier1ReteachSubtests().find(item => item.subtest_code === "PSF"))');
+    assert.match(resources, /Abracadabra/);
+    assert.match(resources, /Instructional Resource/);
+    assert.match(resources, /target="_blank"/);
+    const savedSubtest = run('serializeTierPathway(appState.visualFlowchart).tier1ReteachSubtest');
+    assert.equal(savedSubtest, 'PSF');
+    assert.equal(run('validateTierPathway(serializeTierPathway(appState.visualFlowchart)).tier1ReteachSubtest'), 'PSF');
+    const emptyResources = run('renderTier1ReteachResourceResults(getTier1ReteachSubtests().find(item => item.subtest_code === "WRF"))');
+    assert.match(emptyResources, /No resources are explicitly linked to this subtest yet/);
+
+    run("pathwayContext.screener = 'ctopp2'");
+    assert.deepEqual([...run('getTier1ReteachSubtests().map(item => item.subtest_name)')], ['Blending', 'Elision']);
+    const french = setupIndividualPathway('fr');
+    assert.match(french.run('createIntegratedDecisionNode(getTier1ApproachNodes()["tier1-approach"])'),
+        /<strong>Approche pour TOUTE LA CLASSE<\/strong>/);
+});
+
+test('legacy Tier 1 Step 4 shows subtest-linked resources after the screener-specific selection', () => {
+    const { run } = setup({ emptyResources: false });
+    run(`
+        globalThis.legacyContainer = { innerHTML: '', scrollIntoView() {} };
+        globalThis.legacyResults = { innerHTML: '' };
+        document.getElementById = id => id === 'flowchart-container' ? legacyContainer
+            : id === 'tier1-reteach-resource-results' ? legacyResults : null;
+        appState.currentTierFlow = { tier: 1, screener: 'dibels', screenerName: 'DIBELS' };
+        appState.selectedProgram = 'English';
+    `);
+
+    run('tier1MoreThan20Percent()');
+    assert.match(run('legacyContainer.innerHTML'), /Look at your data and indicate which subtest your students are having trouble with:/);
+    assert.match(run('legacyContainer.innerHTML'), /Letter Naming Fluency/);
+    assert.doesNotMatch(run('legacyContainer.innerHTML'), />Blending</);
+
+    run("updateTier1ReteachSubtest('PSF')");
+    assert.match(run('legacyResults.innerHTML'), /Abracadabra/);
+    assert.equal(run('appState.currentTierFlow.tier1ReteachSubtest'), 'PSF');
+});
+
 const individualLeaves = [
     { weakCount: 0, lastChoice: 'proficient', outcome: 'curriculum',
         recommendation: 'Continue to provide evidence-based, curriculum-aligned instruction.' },
@@ -310,7 +364,7 @@ test('all six PDF routes reach the correct recommendation and return without era
         for (const [id, choice] of Object.entries(original.choices)) assert.deepEqual(after.choices[id], choice);
         assert.equal(after.selectedPath.at(-1).nodeId, 'tier1-percentage');
         assert.equal(run('getSessionNotes(pathwaySessions[0]).outcomes.at(-1).final'), undefined);
-        assert.match(run('getSessionNotes(pathwaySessions[0]).next'), /Whole Class Approach: Step 3: Instruction Ineffective/);
+        assert.match(run('getSessionNotes(pathwaySessions[0]).next'), /WHOLE CLASS Approach: Step 3: Instruction Ineffective/);
 
         // Validate the same serialized state used by reloads and progress transfers.
         run(`savedPathway = readSavedPathway(JSON.parse(JSON.stringify(savedPathway)));
