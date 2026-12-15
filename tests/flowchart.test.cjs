@@ -308,6 +308,31 @@ test('Tier 1 reteach collects a screener-specific subtest and shows only explici
         /<strong>Approche pour TOUTE LA CLASSE<\/strong>/);
 });
 
+test('Tier 1 reteach orders recommendations first for the selected subtest without changing selection', () => {
+    const { run } = setupIndividualPathway('en', { legacyApproach: false });
+    choose(run, 'more-20');
+    run(`
+        const tag = (subtest, recommended) => ({
+            program: 'English', tier: 1, resourceType: 'Instructional Resource',
+            screeners: ['DIBELS'], subtests: [subtest], recommended
+        });
+        appState.interventionMenuData.resources = [
+            { id: 'other-1', name: 'Other 1', tags: [tag('Phonemic Segmentation Fluency', false), tag('Word Reading Fluency', true)] },
+            { id: 'recommended-1', name: 'Recommended 1', tags: [tag('Phonemic Segmentation Fluency', true)] },
+            { id: 'other-2', name: 'Other 2', tags: [tag('Phonemic Segmentation Fluency', false)] },
+            { id: 'recommended-2', name: 'Recommended 2', tags: [tag('Phonemic Segmentation Fluency', true)] }
+        ];
+        updateTier1ReteachSubtest('PSF');
+        toggleTier1ReteachResource('other-1');
+    `);
+    const html = run('renderTier1ReteachResourceResults(getTier1ReteachSubtests().find(item => item.subtest_code === "PSF"))');
+    assert.deepEqual([...html.matchAll(/data-resource-id="([^"]+)"/g)].map(match => match[1]),
+        ['recommended-1', 'recommended-2', 'other-1', 'other-2']);
+    assert.match(html, /aria-pressed="true"[^>]*data-resource-id="other-1"/);
+    assert.equal((html.match(/resource-recommended-badge/g) || []).length, 2);
+    assert.equal(run('appState.visualFlowchart.tier1ReteachResourceIds[0]'), 'other-1');
+});
+
 test('Tier 1 instructional resource choices are filtered, saved, restored and replaced when the subtest changes', () => {
     const { run } = setupIndividualPathway('en', { legacyApproach: false });
     choose(run, 'more-20');
