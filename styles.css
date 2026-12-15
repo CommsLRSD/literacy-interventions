@@ -2171,10 +2171,10 @@ details > p {
 .faq-answer {
   max-height: 0;
   overflow: hidden;
-  transition: max-height 0.35s ease, padding 0.35s ease;
 }
 
-.faq-item.active .faq-answer {
+.faq-item.active .faq-answer,
+.faq-item.disclosure-closing .faq-answer {
   max-height: 4000px;
   padding-top: var(--space-sm);
   border-left: 3px solid var(--primary-light);

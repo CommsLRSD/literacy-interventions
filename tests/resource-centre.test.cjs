@@ -62,6 +62,41 @@ test('direct supporting-page destinations highlight Resource Centre without chan
     assert.equal(run("getNavigationPage('home')"), 'flowchart');
 });
 
+test('FAQ switching settles interrupted animations and keeps one answer expanded', () => {
+    const { run } = setup();
+    run(`
+        function makeFaq() {
+            const classes = new Set();
+            const answer = { inert: false, animate: () => ({ cancel() {} }) };
+            const question = { setAttribute(name, value) { this[name] = value; } };
+            const item = {
+                classList: {
+                    contains: name => classes.has(name),
+                    toggle(name, value) { if (value) classes.add(name); else classes.delete(name); }
+                },
+                querySelector: selector => selector === '.faq-question' ? question : answer,
+                getBoundingClientRect: () => ({ height: classes.has('active') ? 200 : 50 }),
+                animate: () => ({ cancel() {} })
+            };
+            question.closest = () => item;
+            return { item, question, answer };
+        }
+        const faqs = [makeFaq(), makeFaq()];
+        document.getElementById = () => ({ contains: () => true });
+        document.querySelectorAll = () => faqs.map(faq => faq.item).filter(item => item.classList.contains('active'));
+        toggleFAQ(faqs[0].question);
+        toggleFAQ(faqs[1].question);
+        toggleFAQ(faqs[0].question);
+        finishDisclosureAnimations(document.getElementById('faq-section'));
+    `);
+    assert.equal(run("faqs[0].question['aria-expanded']"), 'true');
+    assert.equal(run("faqs[1].question['aria-expanded']"), 'false');
+    assert.equal(run("faqs.filter(faq => faq.item.classList.contains('active')).length"), 1);
+    assert.equal(run("faqs.some(faq => faq.item.classList.contains('disclosure-closing'))"), false);
+    run('toggleFAQ(faqs[0].question); finishDisclosureAnimations(document.getElementById("faq-section"))');
+    assert.equal(run("faqs[0].question['aria-expanded']"), 'false');
+});
+
 test('Saved Items tab badge includes sessions and bookmarked resources', () => {
     const { run, context } = setup();
     const badges = [0, 1].map(() => ({

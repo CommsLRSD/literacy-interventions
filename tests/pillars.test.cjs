@@ -100,6 +100,59 @@ test('both guide surfaces preserve their own expanded pillars when language chan
     assert.ok(hosts.get('literacy-pillars-context').innerHTML.includes(data.pillars[2].definition_fr));
 });
 
+test('reference disclosures settle interrupted animations before toggling again', () => {
+    const { run } = setup();
+    run(`
+        const content = { inert: false, animate: () => ({ cancel() {} }) };
+        const summary = {
+            setAttribute(name, value) { this[name] = value; }
+        };
+        const item = {
+            open: false,
+            closest: () => true,
+            querySelector: () => content,
+            getBoundingClientRect() { return { height: this.open ? 200 : 50 }; },
+            animate: () => ({ cancel() {} })
+        };
+        summary.parentElement = item;
+        const click = () => togglePillarDefinition({ preventDefault() {} }, summary);
+        click(); click(); click();
+    `);
+    assert.equal(run('item.open'), true);
+    assert.equal(run("summary['aria-expanded']"), 'true');
+    assert.equal(run('content.inert'), false);
+    run('finishDisclosureAnimations({ contains: () => true })');
+    assert.equal(run('item.open'), true);
+    run('click()');
+    assert.equal(run("summary['aria-expanded']"), 'false');
+    assert.equal(run('content.inert'), true);
+    run('finishDisclosureAnimations({ contains: () => true })');
+    assert.equal(run('item.open'), false);
+    assert.equal(run('content.inert'), false);
+});
+
+test('reduced motion changes disclosure state without animation', () => {
+    const { run } = setup();
+    run(`
+        window.matchMedia = () => ({ matches: true });
+        const content = { animate() { throw new Error('unexpected animation'); } };
+        const item = {
+            open: false,
+            closest: () => true,
+            querySelector: () => content,
+            getBoundingClientRect() { return { height: this.open ? 200 : 50 }; },
+            animate() { throw new Error('unexpected animation'); }
+        };
+        const summary = { parentElement: item, setAttribute(name, value) { this[name] = value; } };
+        const click = () => togglePillarDefinition({ preventDefault() {} }, summary);
+        click();
+    `);
+    assert.equal(run('item.open'), true);
+    run('click()');
+    assert.equal(run('item.open'), false);
+    assert.equal(run("summary['aria-expanded']"), 'false');
+});
+
 test('contextual help opens all definitions closed without changing filters or pathway progress', () => {
     const { run, hosts } = setup();
     const body = { scrollTop: 100 };

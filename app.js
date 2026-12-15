@@ -1265,7 +1265,7 @@ function getPillarDefinitionsHtml(selectedPillars = []) {
     }
     return pillars.map(pillar => `
         <details class="pillar-definition" data-pillar="${escapeAttr(pillar.name)}"${selectedPillars.includes(pillar.name) ? ' open' : ''}>
-            <summary>${escapeHtml(translatePillar(pillar.name))}</summary>
+            <summary onclick="togglePillarDefinition(event, this)">${escapeHtml(translatePillar(pillar.name))}</summary>
             <p>${escapeHtml(appState.language === 'fr' ? pillar.definition_fr : pillar.definition)}</p>
         </details>`).join('');
 }
@@ -1274,8 +1274,68 @@ function renderLiteracyPillars() {
     ['literacy-pillars-reference', 'literacy-pillars-context'].forEach(id => {
         const host = document.getElementById(id);
         if (!host) return;
+        finishDisclosureAnimations(host);
         const expanded = Array.from(host.querySelectorAll('details[open]'), item => item.dataset.pillar);
         host.innerHTML = getPillarDefinitionsHtml(expanded);
+    });
+}
+
+// Animate the measured height so surrounding rows move with the disclosure.
+const disclosureAnimations = new Map();
+
+function finishDisclosureAnimations(container) {
+    for (const [item, animation] of disclosureAnimations) {
+        if (container.contains(item)) animation.finish();
+    }
+}
+
+function animateDisclosure(item, content, open, setOpen, keepClosingContent) {
+    disclosureAnimations.get(item)?.finish();
+    const start = item.getBoundingClientRect().height;
+    setOpen(open);
+    const end = item.getBoundingClientRect().height;
+    if (!item.animate || window.matchMedia('(prefers-reduced-motion: reduce)').matches || start === end) return;
+
+    if (!open) {
+        keepClosingContent(true);
+        content.inert = true;
+    }
+    const animation = item.animate(
+        [{ height: `${start}px`, overflow: 'hidden' }, { height: `${end}px`, overflow: 'hidden' }],
+        { duration: 500, easing: 'ease-in-out' }
+    );
+    const fade = content.animate(
+        open ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 1 }, { opacity: 0 }],
+        { duration: 250, delay: open ? 250 : 0, fill: 'both' }
+    );
+    const finish = () => {
+        animation.onfinish = null;
+        if (!open) {
+            keepClosingContent(false);
+            content.inert = false;
+        }
+        fade.cancel();
+        animation.cancel();
+        disclosureAnimations.delete(item);
+    };
+    disclosureAnimations.set(item, { finish });
+    animation.onfinish = finish;
+}
+
+function togglePillarDefinition(event, summary) {
+    const item = summary.parentElement;
+    // The contextual guide keeps native details behavior.
+    if (!item.closest('#literacy-pillars-reference')) return;
+    event.preventDefault();
+    disclosureAnimations.get(item)?.finish();
+    const open = !item.open;
+    const content = item.querySelector('p');
+    animateDisclosure(item, content, open, value => {
+        item.open = value;
+        summary.setAttribute('aria-expanded', String(value));
+    }, keep => {
+        item.open = keep;
+        summary.setAttribute('aria-expanded', 'false');
     });
 }
 
@@ -2196,19 +2256,23 @@ function exportInterventions() {
 // ============================================
 function toggleFAQ(element) {
     const faqItem = element.closest('.faq-item');
+    finishDisclosureAnimations(document.getElementById('faq-section'));
     const wasActive = faqItem.classList.contains('active');
-    
-    // Close all FAQs
-    document.querySelectorAll('.faq-item').forEach(item => {
-        item.classList.remove('active');
+
+    document.querySelectorAll('.faq-item.active').forEach(item => {
         const question = item.querySelector('.faq-question');
-        if (question) question.setAttribute('aria-expanded', 'false');
+        const answer = item.querySelector('.faq-answer');
+        animateDisclosure(item, answer, false, value => {
+            item.classList.toggle('active', value);
+            if (question) question.setAttribute('aria-expanded', String(value));
+        }, keep => item.classList.toggle('disclosure-closing', keep));
     });
-    
-    // Open clicked FAQ if it wasn't active
+
     if (!wasActive) {
-        faqItem.classList.add('active');
-        element.setAttribute('aria-expanded', 'true');
+        animateDisclosure(faqItem, faqItem.querySelector('.faq-answer'), true, value => {
+            faqItem.classList.toggle('active', value);
+            element.setAttribute('aria-expanded', String(value));
+        }, () => {});
     }
 }
 
@@ -2379,6 +2443,7 @@ function createFaqButton(className, label, onClick, disabled) {
 
 function renderFAQ() {
     if (!faqState.initialized) return;
+    finishDisclosureAnimations(document.getElementById('faq-section'));
 
     const terms = normalizeFaqText(faqState.query).split(' ').filter(Boolean);
     const filtering = terms.length > 0;

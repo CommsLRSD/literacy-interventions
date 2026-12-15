@@ -8,15 +8,15 @@
 // the user is online, and the last successful response is served if the
 // network is unavailable.
 
-const CACHE_NAME = 'literacy-interventions-v28';
+const CACHE_NAME = 'literacy-interventions-v29';
 
 // Minimal shell cached up front so the app can still start while offline.
 const PRECACHE_URLS = [
     './',
     'index.html',
     'theme.js?v=practice-tutorial-2',
-    'styles.css?v=individual-review-corners',
-    'app.js?v=practice-tutorial-2',
+    'styles.css?v=resource-disclosures-1',
+    'app.js?v=resource-disclosures-1',
     'transfer.js?v=practice-tutorial-2',
     'translations.js?v=practice-tutorial-6',
     'tutorial.css?v=8',
